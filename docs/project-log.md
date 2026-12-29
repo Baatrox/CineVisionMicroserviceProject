@@ -32,8 +32,9 @@ Jenkins --kubectl--> VM (our simulated cloud): k3s runs the app
 | `eureka-server` goes from push to k3s automatically | Done on 29 Dec (main milestone) |
 | PostgreSQL, `movieService` and `api-gateway` with Docker Compose | Done |
 | The same three on k3s, with Kubernetes Secrets | Done, live since 29 Dec |
-| Frontend, with its first real tests | Tested in a separate namespace, goes live with the next merge |
-| Tests for the Java services | To do |
+| Frontend, with its first real tests | Done, live since 29 Dec at http://192.168.122.50 |
+| Tests for `movieService` | Done |
+| Demo rehearsal, with a rollback done by Jenkins | Next |
 | Report and demo | To do |
 
 ## 3. Decisions
@@ -71,7 +72,7 @@ What we lose: login, registration and ticket purchase will not work. The code of
 | 119 compiled files in Git | Removed and ignored |
 | Empty database | Script with 6 sample movies |
 | Website only worked with an API on `localhost:8080` | Works at any address |
-| The only frontend test was a broken template | Two real tests |
+| The only frontend test was a broken template, and the Java tests never ran | Two frontend tests and three for `movieService` |
 
 What we dropped, and what that costs:
 
@@ -265,6 +266,16 @@ Browser -> Traefik (port 80 of the VM) -> frontend (nginx) -> api-gateway -> mov
 
 **The smoke test in Jenkins now works like a user:** it opens the website and asks for the movies through it.
 
+### 4.13 Tests for `movieService`
+
+| Test | What it checks |
+| --- | --- |
+| `MovieDaoTest` (2 tests) | Released movies count as "in cinemas", future ones as "coming soon". It uses H2, a small database that lives in memory only during the test |
+| `MovieControllerTest` (1 test) | The address the website calls exists and returns the movies as JSON |
+
+- We removed the old placeholder tests of `movieService` and `api-gateway`. They only checked `true`, and never ran.
+- To prove that the tests work, we broke the "in cinemas" rule in a copy: the test failed and the image was not built.
+
 ## 5. Known problems
 
 | Problem | Plan |
@@ -272,7 +283,7 @@ Browser -> Traefik (port 80 of the VM) -> frontend (nginx) -> api-gateway -> mov
 | During an update or rollback, some requests fail for a few seconds at a time, for up to about 40 seconds | Accepted. One copy of each service runs, and new addresses take a moment to spread through Eureka |
 | When a service cannot reach Eureka, its log shows the Eureka address including the password | Accepted, the logs are only visible inside the cluster. Do not paste such logs in public |
 | Other passwords and keys were committed in the past | Use new values. The old ones stay visible in Git history |
-| The Java services have no real tests. Maven reports "Tests run: 0": the placeholder tests use JUnit 4, but Maven runs JUnit 5 | Write at least one real test |
+| `eureka-server` and `api-gateway` have no tests | Accepted. They contain almost no code of their own, and the smoke test uses both |
 | The site still shows login, registration and ticket buttons that cannot work | Accepted, because we dropped the services behind them |
 | `npm ci` installs old libraries (React tools from 2022) | Accepted for this project. In a real one we would update them |
 
