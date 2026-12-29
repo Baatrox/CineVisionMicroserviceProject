@@ -28,11 +28,12 @@ Jenkins --kubectl--> VM (our simulated cloud): k3s runs the app
 | VM | Done |
 | k3s on the VM | Done |
 | Jenkins installed | Done |
-| `Jenkinsfile` and Kubernetes files for `eureka-server` | Written, commands tested by hand |
-| Jenkins accounts, credentials and first run | Next |
-| `eureka-server` goes from push to k3s automatically | To do (main milestone) |
-| PostgreSQL, `movieService`, `api-gateway`, frontend | To do |
-| Real tests, Secrets, health checks, rollback | To do |
+| Jenkins accounts and credentials | Done |
+| `eureka-server` goes from push to k3s automatically | Done on 29 Dec (main milestone) |
+| PostgreSQL, `movieService` and `api-gateway` with Docker Compose | Done |
+| The same three on k3s, with Kubernetes Secrets | Tested in a separate namespace, goes live with the next merge |
+| Frontend | Next |
+| Real tests | To do |
 | Report and demo | To do |
 
 ## 3. Decisions
@@ -168,11 +169,61 @@ The `Jenkinsfile` in the repository describes the pipeline:
 - A rollback changes the cluster, not Git. `main` still has the broken code, so it must be fixed or reverted.
 - The very first deployment has no previous version to go back to.
 
+### 4.9 First automatic deployment
+
+Pull request #1 was the first test of the whole route. After the merge, Jenkins pushed the image to Docker Hub, deployed it to k3s and passed the smoke test, without any manual step.
+
+What we learned on the way:
+
+- **Credential IDs:** Jenkins gives a credential a random ID if the ID field is empty, and it cannot be changed later. The pipeline looks for `dockerhub` and `kubeconfig`, so we created those two again.
+- **GitHub token:** Jenkins needs the permission "Commit statuses: Read and write" to show pass or fail on a pull request.
+- **Pull requests from forks are switched off** in the Jenkins job, so strangers' code never runs on the laptop.
+
+### 4.10 Backend with Docker Compose
+
+`docker-compose.yml` now starts our app instead of the old tools: PostgreSQL, `eureka-server`, `movieService` and `api-gateway`. It is for testing on one machine. Kubernetes stays the real target.
+
+| Decision | Why |
+| --- | --- |
+| Passwords come from environment variables | New values never enter Git. Locally they are in `.env`, which Git ignores. `.env.example` shows what to fill in |
+| No cache | We dropped Redis. An in-memory cache could remember an empty movie list from before the sample data was loaded |
+| Services register with their IP address | Other containers cannot always find each other by container name |
+| PostgreSQL pinned to version 17 | An untagged image could change its version by itself |
+| Blender open movies as sample data | Real movies with free licences |
+
+- **Sample data:** `db/seed.sql`. A movie only appears if it has a category, a director and an image. The script does nothing if there are movies already.
+- **Kafka is missing on purpose:** `movieService` logs warnings while it starts, and then works.
+- **Checks:** through the gateway we got 4 movies in cinemas, 2 coming soon and 3 categories. `movieService` reports itself and its database as healthy. Its internal status pages are not reachable through the gateway.
+
+### 4.11 Backend on k3s
+
+| Part | Kubernetes object | Why |
+| --- | --- | --- |
+| PostgreSQL | StatefulSet with a 2 GB disk | Made for apps that keep data: the pod gets the same disk back |
+| `eureka-server`, `movieService`, `api-gateway` | Deployment | They keep no data, so Kubernetes can replace them freely |
+| Passwords | Two Secrets: `eureka-login` and `database-login` | Each service gets only the passwords it needs |
+
+- **Secrets:** `infra/create-secrets.sh` creates random passwords directly in the cluster. They are in no file and not in Git. Jenkins stops before deploying if they are missing.
+- **One list of images:** Jenkins builds and pushes with `docker compose`, using the same `docker-compose.yml` as we do by hand.
+- **Smoke test:** Jenkins asks the gateway for the movies. This uses the gateway, Eureka, `movieService` and PostgreSQL in one request.
+- **Rollback:** if the check fails, all three services go back together, because they were released together.
+
+**Problems we found and fixed while testing:**
+
+| Problem | Cause | Fix |
+| --- | --- | --- |
+| The gateway needed 148 seconds to start and was restarted | It called Eureka before Eureka was listening, and that connection hung for 135 seconds | Init containers wait until the needed services answer |
+| `movieService` needed 56 seconds to start | Part of that was a 30-second wait for Kafka, which we dropped | Stop looking after 3 seconds |
+| After a rollback the movies stayed away for 73 seconds | The restarted Eureka had an empty list, and the services report only every 30 seconds | Report and refresh every 5 seconds: 42 seconds |
+
+**Checks in a test namespace:** a fresh start took 42 seconds. The movies survived a restart of the database. A broken `movieService` version never received traffic, and the rollback removed it. The whole cluster used about 1.9 GB of memory.
+
 ## 5. Known problems
 
 | Problem | Plan |
 | --- | --- |
-| The Eureka username and password are written in `SecurityConfig.java` | Read them from environment variables, filled by a Kubernetes Secret |
+| During an update or rollback, some requests fail for a few seconds at a time, for up to about 40 seconds | Accepted. One copy of each service runs, and new addresses take a moment to spread through Eureka |
+| When a service cannot reach Eureka, its log shows the Eureka address including the password | Accepted, the logs are only visible inside the cluster. Do not paste such logs in public |
 | Other passwords and keys were committed in the past | Use new values. The old ones stay visible in Git history |
 | Maven reports "Tests run: 0": the placeholder tests use JUnit 4, but Maven runs JUnit 5 | Write at least one real test |
 | Frontend: fixed `localhost:8080` address, lint warnings that fail the Jenkins build, broken test | Fix before building its image |
@@ -186,7 +237,14 @@ Run them from the repository root.
 # Build and run the eureka-server image, then open http://localhost:8761
 docker build -f eureka-server/Dockerfile -t cinevision-eureka-server .
 docker run --rm -p 8761:8761 -e SPRING_PROFILES_ACTIVE=docker \
-  -e SPRING_ZIPKIN_ENABLED=false cinevision-eureka-server
+  -e SPRING_ZIPKIN_ENABLED=false -e EUREKA_USER=eureka \
+  -e EUREKA_PASSWORD=choose-one cinevision-eureka-server
+
+# Run the backend on one machine (first copy .env.example to .env and edit it)
+docker compose up -d --build
+docker compose exec -T postgres psql -U postgres -d cine_vision < db/seed.sql
+curl http://localhost:8081/api/movie/movies/displayingMovies
+docker compose down
 
 # Create the VM (needs KVM/libvirt on Linux)
 ./infra/create-vm.sh
@@ -196,6 +254,11 @@ docker run --rm -p 8761:8761 -e SPRING_PROFILES_ACTIVE=docker \
 export KUBECONFIG=~/.kube/cinevision.yaml
 kubectl get nodes
 kubectl get pods -A
+
+# Create the passwords in the cluster (once), and load the sample movies
+./infra/create-secrets.sh
+kubectl -n cinevision exec -i postgres-0 -- \
+  psql -U postgres -d cine_vision < db/seed.sql
 
 # Start and stop Jenkins, then open http://localhost:8080
 docker compose -f jenkins/docker-compose.yml up -d --build
