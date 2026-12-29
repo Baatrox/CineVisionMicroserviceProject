@@ -11,7 +11,9 @@ pipeline {
     }
 
     environment {
-        SERVICES = 'eureka-server movie-service api-gateway'
+        SERVICES = 'eureka-server movie-service api-gateway frontend'
+        // The VM's address, where users open the website
+        APP_URL = 'http://192.168.122.50'
     }
 
     stages {
@@ -19,7 +21,7 @@ pipeline {
             steps {
                 // First stage of each Dockerfile: compiles and runs the tests
                 sh '''
-                    for folder in eureka-server movieService api-gateway; do
+                    for folder in eureka-server movieService api-gateway frontend; do
                         docker build --target build -f "$folder/Dockerfile" .
                     done
                 '''
@@ -77,13 +79,14 @@ pipeline {
                             kubectl -n cinevision rollout status "deployment/$service" --timeout=200s
                         done
                     '''
-                    // 2. Smoke test: ask the gateway for the movies. This uses
-                    //    every part: gateway, Eureka, movieService, PostgreSQL.
+                    // 2. Smoke test: open the website and ask for the movies,
+                    //    like a user does. This uses every part: frontend,
+                    //    gateway, Eureka, movieService and PostgreSQL.
                     //    Services need a moment to find each other, so retry.
                     sh '''
                         for attempt in $(seq 24); do
-                            if kubectl -n cinevision exec deployment/api-gateway -- \
-                                wget -q -T 10 -O - http://api-gateway:8080/api/movie/movies/displayingMovies
+                            if curl -fsS -m 10 "$APP_URL/" | grep -q "CineVision" &&
+                               curl -fsS -m 10 "$APP_URL/api/movie/movies/displayingMovies"
                             then
                                 exit 0
                             fi

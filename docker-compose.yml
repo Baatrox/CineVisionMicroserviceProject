@@ -66,5 +66,16 @@ services:
     depends_on:
       - eureka-server
 
+  # The website: http://localhost:3000
+  frontend:
+    image: docker.io/baatrox/cinevision-frontend:${TAG:-local}
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - "127.0.0.1:3000:8080"
+    depends_on:
+      - api-gateway
+
 volumes:
   postgres_data:

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" width="400" height="600">
+  <rect width="400" height="600" fill="#262626"/>
+  <g fill="#e8c547"><circle cx="200" cy="215" r="95" fill="none" stroke="#e8c547" stroke-width="14"/><rect x="193" y="90" width="14" height="250"/><rect x="75" y="208" width="250" height="14"/></g>
+  <g fill="#ffffff" font-family="Arial, sans-serif" text-anchor="middle">
+  <text x="200" y="460" font-size="46" font-weight="bold">Agent 327</text>
+  <text x="200" y="550" font-size="24">Coming soon</text>
+  </g>
+</svg>

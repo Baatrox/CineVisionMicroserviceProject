@@ -31,9 +31,9 @@ Jenkins --kubectl--> VM (our simulated cloud): k3s runs the app
 | Jenkins accounts and credentials | Done |
 | `eureka-server` goes from push to k3s automatically | Done on 29 Dec (main milestone) |
 | PostgreSQL, `movieService` and `api-gateway` with Docker Compose | Done |
-| The same three on k3s, with Kubernetes Secrets | Tested in a separate namespace, goes live with the next merge |
-| Frontend | Next |
-| Real tests | To do |
+| The same three on k3s, with Kubernetes Secrets | Done, live since 29 Dec |
+| Frontend, with its first real tests | Tested in a separate namespace, goes live with the next merge |
+| Tests for the Java services | To do |
 | Report and demo | To do |
 
 ## 3. Decisions
@@ -58,6 +58,31 @@ What we lose: login, registration and ticket purchase will not work. The code of
 | Docker Hub for images, tagged with the Git commit ID | We always know which code is running, and can go back to an older version |
 | k3s on a single VM | Real Kubernetes, but light enough for a laptop |
 | Jenkins outside the VM | Like a real setup: the pipeline tool and the servers are separate |
+
+### What changed from the original project
+
+| Original | Now |
+| --- | --- |
+| JARs could not be started with `java -jar` | They can |
+| No Dockerfiles | One for each service we run, and none runs as root |
+| Compose only started databases and tools | Compose runs our app |
+| No pipeline, no Kubernetes | Test, build, push, deploy, verify, and rollback on failure |
+| Docker settings had passwords in the code | They come from environment variables and Kubernetes Secrets |
+| 119 compiled files in Git | Removed and ignored |
+| Empty database | Script with 6 sample movies |
+| Website only worked with an API on `localhost:8080` | Works at any address |
+| The only frontend test was a broken template | Two real tests |
+
+What we dropped, and what that costs:
+
+| Dropped | Consequence |
+| --- | --- |
+| `userService`, MongoDB, mongo-express | No login or registration, and no adding movies or comments on the site |
+| `emailService`, Kafka, Zookeeper | Ticket purchase does not work |
+| Redis | No cache, every request reads the database |
+| Zipkin, Keycloak | No request tracing. Keycloak was already switched off in the code |
+
+We changed very little of the app's own code. Almost everything else is new DevOps work.
 
 ## 4. What we did
 
@@ -218,6 +243,28 @@ What we learned on the way:
 
 **Checks in a test namespace:** a fresh start took 42 seconds. The movies survived a restart of the database. A broken `movieService` version never received traffic, and the rollback removed it. The whole cluster used about 1.9 GB of memory.
 
+### 4.12 Frontend
+
+nginx serves the React pages and forwards every address that starts with `/api/` to the gateway. The browser only knows one address, so the same image works on every machine.
+
+```
+Browser -> Traefik (port 80 of the VM) -> frontend (nginx) -> api-gateway -> movieService -> PostgreSQL
+```
+
+| Decision | Why |
+| --- | --- |
+| Relative `/api/...` addresses | The original had `http://localhost:8080` written in 10 files |
+| Fixed 36 code warnings | Jenkins sets `CI=true`, and then a warning stops the build. That keeps the code clean |
+| Tests run while the image is built | An image can only exist if its tests passed |
+| An Ingress opens the site at the VM's address | Traefik comes with k3s, so nothing extra to install |
+| Own simple posters in `frontend/public/posters` | No copyright questions, and no pictures from other sites |
+
+**The two tests:** the home page shows the movies in cinemas, and the "coming soon" tab shows the others. To prove that they work, we put the old address back in a copy: both tests failed and the image was not built.
+
+**A bug from the original:** before a movie was loaded, the hidden trailer frame got the address `undefined?autoplay=0`, so the browser loaded the whole site a second time inside it. Now the frame stays empty until the address is known.
+
+**The smoke test in Jenkins now works like a user:** it opens the website and asks for the movies through it.
+
 ## 5. Known problems
 
 | Problem | Plan |
@@ -225,9 +272,9 @@ What we learned on the way:
 | During an update or rollback, some requests fail for a few seconds at a time, for up to about 40 seconds | Accepted. One copy of each service runs, and new addresses take a moment to spread through Eureka |
 | When a service cannot reach Eureka, its log shows the Eureka address including the password | Accepted, the logs are only visible inside the cluster. Do not paste such logs in public |
 | Other passwords and keys were committed in the past | Use new values. The old ones stay visible in Git history |
-| Maven reports "Tests run: 0": the placeholder tests use JUnit 4, but Maven runs JUnit 5 | Write at least one real test |
-| Frontend: fixed `localhost:8080` address, lint warnings that fail the Jenkins build, broken test | Fix before building its image |
-| No movies in the database | Write a seed script |
+| The Java services have no real tests. Maven reports "Tests run: 0": the placeholder tests use JUnit 4, but Maven runs JUnit 5 | Write at least one real test |
+| The site still shows login, registration and ticket buttons that cannot work | Accepted, because we dropped the services behind them |
+| `npm ci` installs old libraries (React tools from 2022) | Accepted for this project. In a real one we would update them |
 
 ## 6. Useful commands
 
@@ -240,10 +287,10 @@ docker run --rm -p 8761:8761 -e SPRING_PROFILES_ACTIVE=docker \
   -e SPRING_ZIPKIN_ENABLED=false -e EUREKA_USER=eureka \
   -e EUREKA_PASSWORD=choose-one cinevision-eureka-server
 
-# Run the backend on one machine (first copy .env.example to .env and edit it)
+# Run the app on one machine (first copy .env.example to .env and edit it)
 docker compose up -d --build
 docker compose exec -T postgres psql -U postgres -d cine_vision < db/seed.sql
-curl http://localhost:8081/api/movie/movies/displayingMovies
+# Website: http://localhost:3000   API: http://localhost:8081
 docker compose down
 
 # Create the VM (needs KVM/libvirt on Linux)

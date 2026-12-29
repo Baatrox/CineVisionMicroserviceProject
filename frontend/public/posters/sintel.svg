@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" width="400" height="600">
+  <rect width="400" height="600" fill="#5b1f1a"/>
+  <g fill="#f0a04b"><path d="M200 110 L300 320 L200 270 L100 320 Z"/></g>
+  <g fill="#ffffff" font-family="Arial, sans-serif" text-anchor="middle">
+  <text x="200" y="460" font-size="46" font-weight="bold">Sintel</text>
+  <text x="200" y="550" font-size="24">2010</text>
+  </g>
+</svg>

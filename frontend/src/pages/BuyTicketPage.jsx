@@ -1,5 +1,5 @@
 import Cleave from 'cleave.js/react'
-import { Field, Form, Formik } from 'formik'
+import { Form, Formik } from 'formik'
 import React, { useState } from 'react'
 import { useSelector } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
@@ -37,10 +37,10 @@ export default function BuyTicketPage() {
             setChairNumberList([...chairNumberList, elementId]);
             setChairNumber(chairNumber-1)
         } else {
-            if(item.className == "taken"){
+            if(item.className === "taken"){
                 item.removeAttribute("style");
                 item.className= "empty";
-                let list = chairNumberList.filter(item => item != elementId);
+                let list = chairNumberList.filter(item => item !== elementId);
                 setChairNumberList(list);
                 setChairNumber(chairNumber+1)
             }
@@ -64,7 +64,7 @@ export default function BuyTicketPage() {
             <div className='ticket-page-bg-img  col-sm-12 col-md-4 text-light'>
                 <div className='mt-5 pt-5'>
                     <h3 className='mt-2'> {movieState?.movieName} </h3>
-                    <img className='img-thumbnail w-50 mx-auto mt-5' src={movieState?.imageUrl} />
+                    <img className='img-thumbnail w-50 mx-auto mt-5' src={movieState?.imageUrl} alt={movieState?.movieName} />
                     <h5 className='pt-5'><i className="fa-solid fa-location-dot"></i>{movieState?.saloonName}</h5>
                     <h5 className='py-2'><i class="fa-solid fa-calendar-days"></i>{movieState?.movieDay}</h5>
                     <h5><i class="fa-regular fa-clock"></i>{movieState?.movieTime}</h5>
@@ -350,7 +350,7 @@ export default function BuyTicketPage() {
                             </h2>
                             
                             <div id="panelsStayOpen-collapseThree" class="accordion-collapse collapse" aria-labelledby="panelsStayOpen-headingThree">
-                            {ticketItem == "paySection" ? 
+                            {ticketItem === "paySection" ? 
                             <div class="accordion-body">
                                 <Formik
                                     initialValues={{}}

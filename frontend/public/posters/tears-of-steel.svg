@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" width="400" height="600">
+  <rect width="400" height="600" fill="#1d2b3a"/>
+  <g fill="#7fb2d9"><rect x="120" y="140" width="160" height="150" rx="14"/><rect x="150" y="185" width="36" height="22" fill="#1d2b3a"/><rect x="214" y="185" width="36" height="22" fill="#1d2b3a"/><rect x="192" y="105" width="16" height="36"/></g>
+  <g fill="#ffffff" font-family="Arial, sans-serif" text-anchor="middle">
+  <text x="200" y="430" font-size="46" font-weight="bold">Tears</text>
+  <text x="200" y="484" font-size="46" font-weight="bold">of Steel</text>
+  <text x="200" y="550" font-size="24">2012</text>
+  </g>
+</svg>

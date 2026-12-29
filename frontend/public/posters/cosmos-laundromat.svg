@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" width="400" height="600">
+  <rect width="400" height="600" fill="#3a2352"/>
+  <g fill="#d79be8"><circle cx="200" cy="215" r="100"/><circle cx="200" cy="215" r="66" fill="#3a2352"/><circle cx="225" cy="195" r="22"/></g>
+  <g fill="#ffffff" font-family="Arial, sans-serif" text-anchor="middle">
+  <text x="200" y="430" font-size="46" font-weight="bold">Cosmos</text>
+  <text x="200" y="484" font-size="46" font-weight="bold">Laundromat</text>
+  <text x="200" y="550" font-size="24">2015</text>
+  </g>
+</svg>

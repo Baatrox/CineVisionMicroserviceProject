@@ -17,7 +17,7 @@ export default function LoginModal() {
 
         userService.login(loginDto).then(result => {
 
-            if (result.status == 200) {
+            if (result.status === 200) {
                 dispatch(addUserToState(result.data))
     
                 let closeButton = document.getElementById("close-button");

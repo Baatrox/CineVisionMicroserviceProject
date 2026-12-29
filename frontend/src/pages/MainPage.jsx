@@ -23,6 +23,8 @@ export default function MainPage() {
 
     useEffect(() => {
       getMovies(false);
+      // Runs once, when the page opens
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
     
 
@@ -126,14 +128,14 @@ export default function MainPage() {
                             <div class="d-flex align-items-center flex-column mb-3" style={{height: "20rem"}}>
                                 <div class="mb-auto pt-5 text-white"><h3> {movie.movieName} </h3></div>
                                 <div class="p-2 d-grid gap-2">
-                                    <a class="slider-button btn btn-light btn-md rounded d-none d-sm-block"
+                                    <button type="button" class="slider-button btn btn-light btn-md rounded d-none d-sm-block"
                                         onClick={()=> navigate("/movie/" + movie.movieId)}>
                                         <strong>Yorum Yap </strong>
-                                    </a>
-                                    <a class="slider-button btn btn-light btn-md rounded d-none d-sm-block"
+                                    </button>
+                                    <button type="button" class="slider-button btn btn-light btn-md rounded d-none d-sm-block"
                                         onClick={()=> navigate("/movie/" + movie.movieId)}>
                                         <strong> Bilet Al </strong>
-                                    </a>
+                                    </button>
                                 </div>
                             
                             </div>

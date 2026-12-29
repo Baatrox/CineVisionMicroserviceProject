@@ -1,9 +1,7 @@
 import React, { useState } from 'react'
-import { Formik, Form, Field } from "formik";
+import { Formik, Form } from "formik";
 import * as yup from "yup";
-import { ActorService } from '../../services/actorService';
 import { useEffect } from 'react';
-import { CityService } from '../../services/cityService';
 import KaanKaplanSelect from '../../utils/customFormItems/KaanKaplanSelect';
 import { CategoryService } from '../../services/categoryService';
 import { DirectorService } from '../../services/directorService';
@@ -20,22 +18,18 @@ export default function AddMoviePage() {
 
     const navigate = useNavigate()
 
-    const actorService = new ActorService();
-    const cityService = new CityService();
     const categoryService = new CategoryService();
     const directorService = new DirectorService();
     const movieService = new MovieService();
 
-    const [actors, setActors] = useState([])
-    const [cities, setCities] = useState([])
     const [categories, setCategories] = useState([])
     const [directors, setDirectors] = useState([])
 
     useEffect(() => {
-      actorService.getall().then(result => setActors(result.data))
-      cityService.getall().then(result => setCities(result.data))
       categoryService.getall().then(result => setCategories(result.data))
       directorService.getall().then(result => setDirectors(result.data))
+      // Runs once, when the page opens
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
     
     const initValues = {
@@ -73,7 +67,7 @@ export default function AddMoviePage() {
                             values.directorId = result.data.directorId
                             movieService.addMovie(values).then(result => 
                                 {
-                                    if(result.data != ""){
+                                    if(result.data !== ""){
                                         navigate("/addMovie/" + result.data.movieId)
                                     }
                                 });

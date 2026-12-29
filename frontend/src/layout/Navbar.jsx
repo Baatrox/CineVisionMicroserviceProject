@@ -23,6 +23,8 @@ export default function Navbar() {
         movieService.getAllDisplayingMovies().then(result => setMoviesInVision(result.data))
         movieService.getAllComingSoonMovies().then(result => setComingSoonMovies(result.data))
 
+      // Runs once, when the page opens
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
     
 
@@ -30,9 +32,7 @@ export default function Navbar() {
     <div>
         <nav class="navbar navbar-expand-lg navbar-dark navbar-custom fixed-top">
             <div class="container px-5">
-            <Link to={"/"} style={{textDecoration:"none"}}>
-                <a class="navbar-brand"> CineVision </a>
-            </Link> 
+            <Link to={"/"} className="navbar-brand"> CineVision </Link> 
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarResponsive" aria-controls="navbarResponsive" aria-expanded="false" aria-label="Toggle navigation"><span class="navbar-toggler-icon"></span></button>
                 <div class="collapse navbar-collapse" id="navbarResponsive">
                     <ul class="navbar-nav ms-auto align-items-center">
@@ -71,10 +71,10 @@ export default function Navbar() {
                                 <div className='col-sm-6'>
                                     <h3>{moviesInVision[0]?.movieName}</h3>
                                     <p className='last-movie-p'>{moviesInVision[0]?.description}</p>
-                                    <a class="slider-button btn btn-light btn-md rounded" data-bs-dismiss="offcanvasTop" aria-label="Close"
+                                    <button type="button" class="slider-button btn btn-light btn-md rounded" data-bs-dismiss="offcanvasTop" aria-label="Close"
                                          onClick={()=> navigate("/movie/" + moviesInVision[0]?.movieId)}>
                                          <strong>Bilet Al </strong>
-                                    </a>
+                                    </button>
                                 </div>
                             </div>
                         </div>

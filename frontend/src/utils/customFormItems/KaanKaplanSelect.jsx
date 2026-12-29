@@ -3,7 +3,7 @@ import React from 'react'
 
 export default function KaanKaplanSelect({...props}) {
 
-    const [field, meta] = useField(props);
+    const [field] = useField(props);
 
   return (
     <Field as="select" {...field} {...props}>

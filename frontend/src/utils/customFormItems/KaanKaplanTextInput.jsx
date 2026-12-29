@@ -3,7 +3,7 @@ import React from 'react'
 
 export default function KaanKaplanTextInput({...props}) {
 
-    const [field, meta] = useField(props)
+    const [field] = useField(props)
 
   return (
 
