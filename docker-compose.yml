@@ -1,7 +1,8 @@
 # Runs the app on one machine, for testing without Kubernetes.
-#   1. Copy .env.example to .env and set the passwords
-#   2. docker compose up -d --build
-#   3. Load the sample movies (see db/seed.sql)
+#   1. Copy .env.example to .env
+#   2. docker compose pull      (or "docker compose build" to build it yourself)
+#   3. docker compose up -d
+#   4. Load the sample movies, see docs/guide.pdf
 # Jenkins uses this file too, to build and push the images.
 name: cinevision
 
@@ -26,6 +27,8 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: docker
       SPRING_ZIPKIN_ENABLED: "false"
+      # Find each other within seconds, see k8s/ for details
+      EUREKA_SERVER_USE_READ_ONLY_RESPONSE_CACHE: "false"
       EUREKA_USER: ${EUREKA_USER}
       EUREKA_PASSWORD: ${EUREKA_PASSWORD}
 
@@ -37,6 +40,7 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: docker
       SPRING_ZIPKIN_ENABLED: "false"
+      EUREKA_INSTANCE_LEASE_RENEWAL_INTERVAL_IN_SECONDS: "5"
       # We dropped Redis, so nothing is cached
       SPRING_CACHE_TYPE: none
       EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
@@ -49,6 +53,35 @@ services:
       eureka-server:
         condition: service_started
 
+  # Users and their roles
+  mongodb:
+    image: mongo:7.0
+    command: ["--wiredTigerCacheSizeGB", "0.25"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: rootuser
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD}
+    volumes:
+      - mongo_data:/data/db
+      - ./db/mongo-init.js:/docker-entrypoint-initdb.d/mongo-init.js:ro,z
+
+  user-service:
+    image: docker.io/baatrox/cinevision-user-service:${TAG:-local}
+    build:
+      context: .
+      dockerfile: userService/Dockerfile
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_ZIPKIN_ENABLED: "false"
+      EUREKA_INSTANCE_LEASE_RENEWAL_INTERVAL_IN_SECONDS: "5"
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      EUREKA_USER: ${EUREKA_USER}
+      EUREKA_PASSWORD: ${EUREKA_PASSWORD}
+      MONGO_PASSWORD: ${MONGO_PASSWORD}
+      JWT_KEY: ${JWT_KEY}
+    depends_on:
+      - mongodb
+      - eureka-server
+
   api-gateway:
     image: docker.io/baatrox/cinevision-api-gateway:${TAG:-local}
     build:
@@ -57,6 +90,8 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: docker
       SPRING_ZIPKIN_ENABLED: "false"
+      EUREKA_CLIENT_REGISTRY_FETCH_INTERVAL_SECONDS: "5"
+      SPRING_CLOUD_LOADBALANCER_CACHE_TTL: 5s
       EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
       EUREKA_USER: ${EUREKA_USER}
       EUREKA_PASSWORD: ${EUREKA_PASSWORD}
@@ -79,3 +114,4 @@ services:
 
 volumes:
   postgres_data:
+  mongo_data:

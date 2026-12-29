@@ -40,7 +40,7 @@ public class ActorServiceImpl implements ActorService {
     public void addActors(ActorRequestDto actorRequestDto) {
 
         Boolean result = webClientBuilder.build().get()
-                .uri("http://USERSERVICE/api/user/isUserAdmin")
+                .uri("http://USERSERVICE/api/user/users/isUserAdmin")
                 .header("Authorization", "Bearer " + actorRequestDto.getToken())
                 .retrieve()
                 .bodyToMono(Boolean.class)

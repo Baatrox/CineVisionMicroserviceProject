@@ -36,7 +36,7 @@ public class DirectorServiceImpl implements DirectorService {
     public Director add(DirectorRequestDto directorRequestDto)
     {
         Boolean result = webClientBuilder.build().get()
-                .uri("http://USERSERVICE/api/user/isUserAdmin")
+                .uri("http://USERSERVICE/api/user/users/isUserAdmin")
                 .header("Authorization", "Bearer " + directorRequestDto.getToken())
                 .retrieve()
                 .bodyToMono(Boolean.class)

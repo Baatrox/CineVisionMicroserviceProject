@@ -1,5 +1,6 @@
 package com.kaankaplan.userService.core.security.config;
 
+import org.springframework.beans.factory.annotation.Value;
 import com.kaankaplan.userService.core.security.TokenVerifierFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
@@ -28,6 +29,10 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
     private final UserDetailsService userDetailsService;
     private final PasswordEncoder passwordEncoder;
 
+    // The same key that signs the login tokens
+    @Value("${jwt.secret.key}")
+    private String jwtKey;
+
 
     @Bean(BeanIds.AUTHENTICATION_MANAGER)
     @Override
@@ -45,7 +50,7 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
         http.cors().and().csrf().disable()
                 .sessionManagement().sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 .and()
-                .addFilterAfter(new TokenVerifierFilter(), UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(new TokenVerifierFilter(jwtKey), UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(authorize -> authorize
                         .antMatchers(HttpMethod.POST, "/api/user/auth/**").permitAll()
                         .antMatchers("/api/user/users/**").permitAll()

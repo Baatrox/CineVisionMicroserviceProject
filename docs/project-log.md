@@ -33,7 +33,10 @@ Jenkins --kubectl--> VM (our simulated cloud): k3s runs the app
 | PostgreSQL, `movieService` and `api-gateway` with Docker Compose | Done |
 | The same three on k3s, with Kubernetes Secrets | Done, live since 29 Dec |
 | Frontend, with its first real tests | Done, live since 29 Dec at http://192.168.122.50 |
-| Tests for `movieService` | Done |
+| Tests for `movieService` and `userService` | Done |
+| `userService` with MongoDB | Tested in a separate namespace, goes live with the next merge |
+| Monitoring with Prometheus and Grafana | Done, at http://192.168.122.50/grafana |
+| Guide for teammates | Done, `docs/guide.pdf` |
 | Demo rehearsal, with a rollback done by Jenkins | Next |
 | Report and demo | To do |
 
@@ -46,9 +49,10 @@ Jenkins --kubectl--> VM (our simulated cloud): k3s runs the app
 | Finish this week, in about 8 hours | Other projects and exams at the same time |
 | Keep the frontend, `api-gateway`, `eureka-server`, `movieService` and PostgreSQL | Enough to browse movies and to show the whole pipeline |
 | Drop `emailService`, Kafka, Zookeeper, Redis, Zipkin, Keycloak and mongo-express | More to run, but no new DevOps skills to show |
-| Drop `userService` and MongoDB too (29 Dec) | Saves time. The pipeline is the same with fewer services |
+| Drop `userService` and MongoDB at first, bring them back at the end (29 Dec) | The pipeline came first. With it in place, adding a service was quick |
+| Add monitoring at the end | Seeing how a system behaves is a standard part of DevOps |
 
-What we lose: login, registration and ticket purchase will not work. The code of the dropped services stays in the repository.
+What we lose: ticket purchase will not work. The code of the dropped services stays in the repository.
 
 ### Tools
 
@@ -78,7 +82,7 @@ What we dropped, and what that costs:
 
 | Dropped | Consequence |
 | --- | --- |
-| `userService`, MongoDB, mongo-express | No login or registration, and no adding movies or comments on the site |
+| mongo-express | No web page to look inside MongoDB |
 | `emailService`, Kafka, Zookeeper | Ticket purchase does not work |
 | Redis | No cache, every request reads the database |
 | Zipkin, Keycloak | No request tracing. Keycloak was already switched off in the code |
@@ -276,6 +280,32 @@ Browser -> Traefik (port 80 of the VM) -> frontend (nginx) -> api-gateway -> mov
 - We removed the old placeholder tests of `movieService` and `api-gateway`. They only checked `true`, and never ran.
 - To prove that the tests work, we broke the "in cinemas" rule in a copy: the test failed and the image was not built.
 
+### 4.14 `userService` and MongoDB
+
+Registration, login, comments and the admin pages work again.
+
+| Original problem | Fix |
+| --- | --- |
+| The key that signs logins was written in the code, in a public repository. Anyone could make themselves an admin | The key comes from a Secret. A test proves that a login signed with another key is rejected |
+| Registration needs a role `CUSTOMER` that nothing created | `db/mongo-init.js` creates the roles when MongoDB starts for the first time |
+| Four admin checks called a wrong address | Corrected |
+| A new movie poster was saved without its address, so the movie never appeared | Corrected |
+
+- **No default admin:** a known admin password would be a risk. Register on the site, then run `./infra/make-admin.sh your@email`.
+- **Checks in a test namespace:** register, log in, wrong password refused, comment, delete, become admin, add a movie and see it on the site. Users survive a restart of MongoDB.
+
+### 4.15 Monitoring
+
+- **Prometheus** collects numbers every few seconds. **Grafana** shows them as graphs.
+- We use the standard package `kube-prometheus-stack`, pinned to one version. k3s installs it itself from `monitoring/prometheus-grafana.yaml`. Alerts are switched off.
+- Our dashboard (`monitoring/cinevision-dashboard.json`) shows which services run, website requests and errors, response time, memory, CPU and restarts.
+- The website numbers come from Traefik, because every visitor passes through it. So the app did not need any change.
+- Monitoring is installed by hand with `infra/install-monitoring.sh`, not by Jenkins, because it changes rarely.
+
+### 4.16 The `latest` images
+
+After a version passes Verify, Jenkins also publishes it as `latest`. Teammates can then run the app without building it. The cluster never uses `latest`, only the commit ID, so we always know what runs there.
+
 ## 5. Known problems
 
 | Problem | Plan |
@@ -284,7 +314,9 @@ Browser -> Traefik (port 80 of the VM) -> frontend (nginx) -> api-gateway -> mov
 | When a service cannot reach Eureka, its log shows the Eureka address including the password | Accepted, the logs are only visible inside the cluster. Do not paste such logs in public |
 | Other passwords and keys were committed in the past | Use new values. The old ones stay visible in Git history |
 | `eureka-server` and `api-gateway` have no tests | Accepted. They contain almost no code of their own, and the smoke test uses both |
-| The site still shows login, registration and ticket buttons that cannot work | Accepted, because we dropped the services behind them |
+| The ticket purchase page is still there but sends no ticket | Accepted, because we dropped Kafka and the email service |
+| The API lets any logged-in user delete any comment, not only their own | An original weakness. The site only shows the button for your own comments |
+| The Prometheus history is lost when its pod restarts | Accepted for a demo, it keeps 2 days at most |
 | `npm ci` installs old libraries (React tools from 2022) | Accepted for this project. In a real one we would update them |
 
 ## 6. Useful commands
@@ -317,6 +349,13 @@ kubectl get pods -A
 ./infra/create-secrets.sh
 kubectl -n cinevision exec -i postgres-0 -- \
   psql -U postgres -d cine_vision < db/seed.sql
+
+# Make a registered user an admin
+./infra/make-admin.sh someone@example.com
+
+# Install monitoring, then show the Grafana password (user: admin)
+./infra/install-monitoring.sh
+kubectl -n monitoring get secret grafana-login -o jsonpath='{.data.admin-password}' | base64 -d
 
 # Start and stop Jenkins, then open http://localhost:8080
 docker compose -f jenkins/docker-compose.yml up -d --build

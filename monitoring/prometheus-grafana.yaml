@@ -1,0 +1,51 @@
+# Installs Prometheus (collects numbers) and Grafana (shows them as graphs).
+# HelmChart is a k3s feature: k3s downloads and installs the package itself.
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: monitoring
+  namespace: kube-system
+spec:
+  repo: https://prometheus-community.github.io/helm-charts
+  chart: kube-prometheus-stack
+  version: 96.11.2
+  targetNamespace: monitoring
+  valuesContent: |
+    # We only look at graphs, nobody is sent alerts
+    alertmanager:
+      enabled: false
+    # k3s runs these inside one process, so they cannot be measured separately
+    kubeControllerManager:
+      enabled: false
+    kubeScheduler:
+      enabled: false
+    kubeProxy:
+      enabled: false
+    kubeEtcd:
+      enabled: false
+    prometheus:
+      prometheusSpec:
+        # Short history and a memory limit, because the VM is small
+        retention: 2d
+        resources:
+          requests:
+            memory: 300Mi
+          limits:
+            memory: 1Gi
+        # Also use our own monitoring/traefik-metrics.yaml
+        podMonitorSelectorNilUsesHelmValues: false
+    grafana:
+      # Created by infra/install-monitoring.sh
+      admin:
+        existingSecret: grafana-login
+        userKey: admin-user
+        passwordKey: admin-password
+      # Opens at http://<VM address>/grafana
+      ingress:
+        enabled: true
+        ingressClassName: traefik
+        path: /grafana
+      grafana.ini:
+        server:
+          root_url: "%(protocol)s://%(domain)s/grafana/"
+          serve_from_sub_path: true

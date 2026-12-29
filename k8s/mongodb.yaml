@@ -1,0 +1,73 @@
+# MongoDB keeps the users and their roles. A StatefulSet, like PostgreSQL.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mongodb
+  namespace: cinevision
+spec:
+  serviceName: mongodb
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mongodb
+  template:
+    metadata:
+      labels:
+        app: mongodb
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: mongodb
+          image: mongo:7.0
+          # Without a limit, MongoDB would use a large part of the VM's memory
+          args: ["--wiredTigerCacheSizeGB", "0.25"]
+          ports:
+            - containerPort: 27017
+          env:
+            - name: MONGO_INITDB_ROOT_USERNAME
+              value: rootuser
+            - name: MONGO_INITDB_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mongo-login
+                  key: MONGO_PASSWORD
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 640Mi
+          readinessProbe:
+            tcpSocket:
+              port: 27017
+            periodSeconds: 5
+          volumeMounts:
+            - name: data
+              mountPath: /data/db
+            # Creates the user roles on the first start
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d
+      volumes:
+        - name: init
+          configMap:
+            # Jenkins creates it from db/mongo-init.js
+            name: mongo-init
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongodb
+  namespace: cinevision
+spec:
+  selector:
+    app: mongodb
+  ports:
+    - port: 27017

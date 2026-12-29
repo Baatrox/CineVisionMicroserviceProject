@@ -1,0 +1,86 @@
+# userService: registration, login and roles. It needs MongoDB and Eureka.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: user-service
+  namespace: cinevision
+spec:
+  replicas: 1
+  # A new version that is not ready after 3 minutes counts as failed
+  progressDeadlineSeconds: 180
+  selector:
+    matchLabels:
+      app: user-service
+  template:
+    metadata:
+      labels:
+        app: user-service
+    spec:
+      enableServiceLinks: false
+      # Wait for what this service needs. Starting too early made the first
+      # connection hang for more than 2 minutes.
+      initContainers:
+        - name: wait-for-mongodb
+          image: busybox:1.37
+          command: ["sh", "-c", "until nc -z -w 2 mongodb 27017; do sleep 2; done"]
+        - name: wait-for-eureka-server
+          image: busybox:1.37
+          command: ["sh", "-c", "until nc -z -w 2 eureka-server 8761; do sleep 2; done"]
+      containers:
+        - name: user-service
+          # Jenkins replaces IMAGE_TAG with the Git commit ID
+          image: docker.io/baatrox/cinevision-user-service:IMAGE_TAG
+          ports:
+            - containerPort: 8080
+          # Passwords, created by infra/create-secrets.sh
+          envFrom:
+            - secretRef:
+                name: eureka-login
+            - secretRef:
+                name: mongo-login
+            - secretRef:
+                name: jwt-key
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: docker
+            - name: SPRING_ZIPKIN_ENABLED
+              value: "false"
+            # Pod names cannot be looked up by other pods, so use the IP
+            - name: EUREKA_INSTANCE_PREFER_IP_ADDRESS
+              value: "true"
+            # Report to Eureka every 5 seconds, see movie-service.yaml
+            - name: EUREKA_INSTANCE_LEASE_RENEWAL_INTERVAL_IN_SECONDS
+              value: "5"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 384Mi
+            limits:
+              memory: 768Mi
+          startupProbe:
+            tcpSocket:
+              port: 8080
+            periodSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: 8080
+            periodSeconds: 10
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: user-service
+  namespace: cinevision
+spec:
+  selector:
+    app: user-service
+  ports:
+    - port: 8080

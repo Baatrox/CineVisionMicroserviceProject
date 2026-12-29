@@ -8,15 +8,18 @@ NAMESPACE="${1:-cinevision}"
 
 kubectl get namespace "$NAMESPACE" >/dev/null 2>&1 || kubectl create namespace "$NAMESPACE"
 
-# Existing secrets are kept: PostgreSQL stores its password on first start,
-# so a new value would lock the app out.
-if ! kubectl -n "$NAMESPACE" get secret eureka-login >/dev/null 2>&1; then
-  kubectl -n "$NAMESPACE" create secret generic eureka-login \
-    --from-literal=EUREKA_USER=eureka \
-    --from-literal=EUREKA_PASSWORD="$(openssl rand -hex 16)"
-fi
-if ! kubectl -n "$NAMESPACE" get secret database-login >/dev/null 2>&1; then
-  kubectl -n "$NAMESPACE" create secret generic database-login \
-    --from-literal=DB_PASSWORD="$(openssl rand -hex 16)"
-fi
+random() { openssl rand -hex "$1"; }
+
+# Existing secrets are kept: the databases store their password on first
+# start, so a new value would lock the app out.
+create() {
+  local name="$1"; shift
+  kubectl -n "$NAMESPACE" get secret "$name" >/dev/null 2>&1 ||
+    kubectl -n "$NAMESPACE" create secret generic "$name" "$@"
+}
+
+create eureka-login --from-literal=EUREKA_USER=eureka --from-literal=EUREKA_PASSWORD="$(random 16)"
+create database-login --from-literal=DB_PASSWORD="$(random 16)"
+create mongo-login --from-literal=MONGO_PASSWORD="$(random 16)"
+create jwt-key --from-literal=JWT_KEY="$(random 48)"
 kubectl -n "$NAMESPACE" get secrets
