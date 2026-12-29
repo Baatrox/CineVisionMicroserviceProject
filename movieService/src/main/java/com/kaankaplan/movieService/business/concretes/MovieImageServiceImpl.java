@@ -24,7 +24,7 @@ public class MovieImageServiceImpl implements MovieImageService {
     public MovieImage addMovieImage(ImageRequestDto imageRequestDto) {
 
         Boolean result = webClientBuilder.build().get()
-                .uri("http://USERSERVICE/api/user/isUserAdmin")
+                .uri("http://USERSERVICE/api/user/users/isUserAdmin")
                 .header("Authorization", "Bearer " + imageRequestDto.getToken())
                 .retrieve()
                 .bodyToMono(Boolean.class)
@@ -34,7 +34,7 @@ public class MovieImageServiceImpl implements MovieImageService {
             Movie movie = movieService.getMovieById(imageRequestDto.getMovieId());
 
             MovieImage image = new MovieImage();
-            image.setImageUrl(image.getImageUrl());
+            image.setImageUrl(imageRequestDto.getImageUrl());
             image.setMovie(movie);
 
             return movieImageDao.save(image);

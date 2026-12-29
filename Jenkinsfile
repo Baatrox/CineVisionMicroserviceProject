@@ -11,7 +11,7 @@ pipeline {
     }
 
     environment {
-        SERVICES = 'eureka-server movie-service api-gateway frontend'
+        SERVICES = 'eureka-server movie-service user-service api-gateway frontend'
         // The VM's address, where users open the website
         APP_URL = 'http://192.168.122.50'
     }
@@ -21,7 +21,7 @@ pipeline {
             steps {
                 // First stage of each Dockerfile: compiles and runs the tests
                 sh '''
-                    for folder in eureka-server movieService api-gateway frontend; do
+                    for folder in eureka-server movieService userService api-gateway frontend; do
                         docker build --target build -f "$folder/Dockerfile" .
                     done
                 '''
@@ -58,9 +58,12 @@ pipeline {
                 withCredentials([file(credentialsId: 'kubeconfig', variable: 'KUBECONFIG')]) {
                     sh '''
                         # Stop here if infra/create-secrets.sh was not run yet
-                        kubectl -n cinevision get secret eureka-login database-login
+                        kubectl -n cinevision get secret eureka-login database-login mongo-login jwt-key
 
                         kubectl apply -f k8s/namespace.yaml -f k8s/postgres.yaml
+                        kubectl -n cinevision create configmap mongo-init --from-file=db/mongo-init.js \
+                            --dry-run=client -o yaml | kubectl apply -f -
+                        kubectl apply -f k8s/mongodb.yaml
                         for service in $SERVICES; do
                             sed "s|IMAGE_TAG|$GIT_COMMIT|" "k8s/$service.yaml" | kubectl apply -f -
                         done
@@ -81,12 +84,13 @@ pipeline {
                     '''
                     // 2. Smoke test: open the website and ask for the movies,
                     //    like a user does. This uses every part: frontend,
-                    //    gateway, Eureka, movieService and PostgreSQL.
+                    //    gateway, Eureka, both services and both databases.
                     //    Services need a moment to find each other, so retry.
                     sh '''
                         for attempt in $(seq 24); do
                             if curl -fsS -m 10 "$APP_URL/" | grep -q "CineVision" &&
-                               curl -fsS -m 10 "$APP_URL/api/movie/movies/displayingMovies"
+                               curl -fsS -m 10 "$APP_URL/api/movie/movies/displayingMovies" &&
+                               curl -fsS -m 10 "$APP_URL/api/user/users/isExist/nobody"
                             then
                                 exit 0
                             fi
@@ -112,6 +116,27 @@ pipeline {
                             done
                         '''
                     }
+                }
+            }
+        }
+
+        stage('Publish as latest') {
+            when { branch 'main' }
+            steps {
+                // Only a version that passed Verify becomes "latest". Teammates
+                // use this tag to run the app without building it.
+                withCredentials([usernamePassword(credentialsId: 'dockerhub',
+                        usernameVariable: 'HUB_USER', passwordVariable: 'HUB_TOKEN')]) {
+                    sh '''
+                        export DOCKER_CONFIG="$(mktemp -d)"
+                        trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+                        echo "$HUB_TOKEN" | docker login -u "$HUB_USER" --password-stdin
+                        for service in $SERVICES; do
+                            image="docker.io/baatrox/cinevision-$service"
+                            docker tag "$image:$GIT_COMMIT" "$image:latest"
+                            docker push "$image:latest"
+                        done
+                    '''
                 }
             }
         }

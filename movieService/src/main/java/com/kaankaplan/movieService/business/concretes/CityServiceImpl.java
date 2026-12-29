@@ -39,7 +39,7 @@ public class CityServiceImpl implements CityService {
     @Override
     public void add(CityRequestDto cityRequestDto) {
         Boolean result = webClientBuilder.build().get()
-                .uri("http://USERSERVICE/api/user/isUserAdmin")
+                .uri("http://USERSERVICE/api/user/users/isUserAdmin")
                 .header("Authorization", "Bearer " + cityRequestDto.getToken())
                 .retrieve()
                 .bodyToMono(Boolean.class)
