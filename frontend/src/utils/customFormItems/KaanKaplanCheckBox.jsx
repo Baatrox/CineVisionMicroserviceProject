@@ -3,7 +3,7 @@ import React from 'react'
 
 export default function KaanKaplanCheckBox({...props}) {
 
-    const [field, meta] = useField(props)
+    const [field] = useField(props)
 
   return (
     

@@ -1,6 +1,5 @@
 import { Form, Formik } from 'formik';
 import React from 'react'
-import { useState } from 'react';
 import { UserService } from '../services/userService'
 import KaanKaplanTextInput from '../utils/customFormItems/KaanKaplanTextInput';
 import { ToastContainer, toast } from 'react-toastify';
@@ -21,7 +20,7 @@ export default function RegisterModal() {
             };
 
             userService.addCustomer(customer).then(result => {
-                if(result.status == 200) {
+                if(result.status === 200) {
                     document.querySelector("#loginModalLink").click();
                     toast("Hesabınız başarıyla oluşturuldu! Lütfen giriş yapın.", {
                         theme:"colored",

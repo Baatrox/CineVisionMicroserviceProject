@@ -43,6 +43,8 @@ export default function AddActorsAndCityToMovie() {
             });
             setActors(arr)
         })
+      // Runs once, when the page opens
+      // eslint-disable-next-line react-hooks/exhaustive-deps
       }, [])
 
     const initValues = {
@@ -70,7 +72,7 @@ export default function AddActorsAndCityToMovie() {
                 onSubmit={(values) => {
                     let actorNameList;
 
-                    if(!values.actorname && values.actorName.trim() != "") {
+                    if(!values.actorname && values.actorName.trim() !== "") {
                         if(values.actors !== undefined){
 
                             actorNameList = [...values.actors, ...values.actorName.split(", ")] 

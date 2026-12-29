@@ -46,6 +46,8 @@ export default function DetailPage() {
 
     useEffect(() => {
         getNewVisionMovie(movieId);
+      // Runs once, when the page opens
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
     
     function getNewVisionMovie(movieId) {
@@ -53,7 +55,7 @@ export default function DetailPage() {
         actorService.getActorsByMovieId(movieId).then(result => setActors(result.data))
         cityService.getCitiesByMovieId(movieId).then(result => setCinemaSaloons(result.data))
         movieService.getAllDisplayingMovies().then(result => {
-            const films = result.data.filter(m => m.movieId != movieId);
+            const films = result.data.filter(m => String(m.movieId) !== String(movieId));
             setOtherMovies(films);
         })
         commentService.getCountOfComments(movieId).then(result => setCountOfComments(result.data));
@@ -105,7 +107,7 @@ export default function DetailPage() {
                 }
                 
                 commentService.addComment(commentDto).then(result => {
-                    if(result.status == 200) {
+                    if(result.status === 200) {
                         document.querySelector("#commentArea").value = "";
                         setComments([...comments, result.data])
                         toast.success("Yorumunuz eklendi!", {
@@ -135,8 +137,8 @@ export default function DetailPage() {
             token: userFromRedux.token
         }
         commentService.deleteComment(deleteCommentDto).then(result => {
-            if(result.status == 200){
-                let newComments = comments.filter(c => c.commentId != commentId);
+            if(result.status === 200){
+                let newComments = comments.filter(c => c.commentId !== commentId);
                 setComments(newComments);
             }
         })
@@ -148,7 +150,7 @@ export default function DetailPage() {
             <div className=' container mt-5'>
                 <div className='row gx-0 pt-2 justify-content-center align-items-start'>
                     <div className='col-sm-12 col-md-6 text-center mb-4' >
-                        <img className='img-thumbnail w-50' src={movie?.movieImageUrl} />
+                        <img className='img-thumbnail w-50' src={movie?.movieImageUrl} alt={movie?.movieName} />
                     </div>
                     <div className='col-sm-12 col-md-6 text-start text-light'>
                         <h3>{movie?.movieName}</h3>
@@ -286,7 +288,7 @@ export default function DetailPage() {
                        <h3>Yorumlar</h3>
                        {/* Yorumları listele */}
                        <div style={{height: "200px", overflow:"scroll",overflowX: "hidden"}}>
-                            {comments.length == 0 ? (
+                            {comments.length === 0 ? (
                                 <p className='lead mt-4'>İlk Yorumu sen yaz</p>
                             ): null}
 
@@ -296,7 +298,7 @@ export default function DetailPage() {
                                         <p className='lead mt-4'>{comment.commentText}</p>
                                         <p className='small mt-0'>{comment.commentBy}</p>
                                     </div>
-                                    {userFromRedux && comment.commentByUserId == userFromRedux.userId ? 
+                                    {userFromRedux && comment.commentByUserId === userFromRedux.userId ? 
                                         <div className='col-sm-2'>
                                             <p className='small mb-0' onClick={() => {deleteComment(comment.commentId)}}> 
                                                 <i class="fa-solid fa-xmark" ></i>
@@ -356,20 +358,20 @@ export default function DetailPage() {
                                 <div class="d-flex align-items-center flex-column mb-3" style={{height: "20rem"}}>
                                     <div class="mb-auto pt-5 text-white"><h3> {movie.movieName} </h3></div>
                                     <div class="p-2 d-grid gap-2">
-                                        <a className="slider-button btn btn-light btn-md rounded d-none d-sm-block"
+                                        <button type="button" className="slider-button btn btn-light btn-md rounded d-none d-sm-block"
                                             onClick={()=> {
                                                 navigate("/movie/" + movie.movieId)
                                                 getNewVisionMovie(movie.movieId);
                                             }}>
                                             <strong>Yorum Yap </strong>
-                                        </a>
-                                        <a class="slider-button btn btn-light btn-md rounded d-none d-sm-block"
+                                        </button>
+                                        <button type="button" class="slider-button btn btn-light btn-md rounded d-none d-sm-block"
                                             onClick={()=> {
                                                 navigate("/movie/" + movie.movieId)
                                                 getNewVisionMovie(movie.movieId);
                                             }}>
                                             <strong> Bilet Al </strong>
-                                        </a>
+                                        </button>
                                     </div>
                                 
                                 </div>
@@ -396,8 +398,8 @@ export default function DetailPage() {
                     }}></button>
                 </div>
                 <div id='modalBody' class="modal-body">
-                    <iframe id='videoPlayer' width="100%" height="500rem" frameborder="0" 
-                        src={movie.movieTrailerUrl + "?autoplay=0"}>
+                    <iframe id='videoPlayer' title="Fragman" width="100%" height="500rem" frameborder="0" 
+                        src={movie.movieTrailerUrl ? movie.movieTrailerUrl + "?autoplay=0" : undefined}>
                     </iframe>
                 </div>
                 
