@@ -38,10 +38,10 @@
     </properties>
 
     <dependencies>
+        <!-- Small in-memory database, only for the tests -->
         <dependency>
-            <groupId>junit</groupId>
-            <artifactId>junit</artifactId>
-            <version>4.11</version>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
